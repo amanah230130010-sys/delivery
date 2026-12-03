@@ -1,0 +1,164 @@
+html
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Ojek Muara Satu - Radar Ketersediaan Driver</title>
+    <script src="https://tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cloudflare.com">
+    <style>
+        body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; background-color: #f3f4f6; }
+        .pulse-green { box-shadow: 0 0 0 0 rgba(34, 197, 94, 0.7); animation: pulse 2s infinite; }
+        @keyframes pulse {
+            0% { transform: scale(0.95); box-shadow: 0 0 0 0 rgba(34, 197, 94, 0.7); }
+            70% { transform: scale(1); box-shadow: 0 0 0 6px rgba(34, 197, 94, 0); }
+            100% { transform: scale(0.95); box-shadow: 0 0 0 0 rgba(34, 197, 94, 0); }
+        }
+    </style>
+</head>
+<body class="max-w-md mx-auto bg-white min-h-screen shadow-lg flex flex-col">
+
+    <!-- HEADER -->
+    <header class="bg-emerald-700 text-white p-4 sticky top-0 z-20 shadow">
+        <div class="flex justify-between items-center">
+            <div>
+                <h1 class="font-bold text-lg tracking-wide"><i class="fa-solid fa-motorcycle mr-2"></i>Ojek Muara Satu</h1>
+                <p class="text-xs text-emerald-100">Area Kampus Bukit Indah & Sekitarnya</p>
+            </div>
+            <button onclick="toggleMode()" id="btnSwitchMode" class="bg-emerald-900 hover:bg-emerald-800 text-xs px-3 py-2 rounded-lg font-semibold border border-emerald-500">
+                <i class="fa-solid fa-id-card mr-1"></i> Mode Driver
+            </button>
+        </div>
+    </header>
+
+    <!-- INFO STATUS SYNC -->
+    <div id="dbNotice" class="bg-amber-50 border-b border-amber-200 px-4 py-2 text-[11px] text-amber-800 flex justify-between items-center">
+        <span><i class="fa-solid fa-circle-info mr-1"></i> Mode Simulasi Lokal (Siap Dihubungkan ke Firebase)</span>
+        <span class="font-bold" id="readyCountBadge">0 Ready</span>
+    </div>
+
+    <!-- ========================================== -->
+    <!-- HALAMAN 1: TAMPILAN PELANGGAN              -->
+    <!-- ========================================== -->
+    <main id="customerView" class="p-4 flex-1 space-y-4">
+        
+        <!-- Filter Layanan -->
+        <div class="bg-gray-100 p-2 rounded-xl flex gap-2 text-sm font-semibold">
+            <button onclick="setFilter('ALL')" id="filterAll" class="flex-1 py-2 rounded-lg bg-white text-emerald-700 shadow">Semua (15)</button>
+            <button onclick="setFilter('READY')" id="filterReady" class="flex-1 py-2 rounded-lg text-gray-600">Hanya Ready</button>
+        </div>
+
+        <!-- Daftar 15 Pengemudi -->
+        <div id="driverList" class="space-y-3">
+            <!-- Kartu Driver akan dirender otomatis oleh JavaScript -->
+        </div>
+    </main>
+
+    <!-- MODAL FORM PEMESANAN WHATSAPP -->
+    <div id="orderModal" class="fixed inset-0 bg-black/60 hidden items-center justify-center z-50 p-4">
+        <div class="bg-white rounded-2xl w-full max-w-sm p-5 space-y-4 shadow-2xl">
+            <div class="flex justify-between items-center border-b pb-2">
+                <h3 class="font-bold text-gray-800" id="modalDriverName">Pesan ke Driver</h3>
+                <button onclick="closeOrderModal()" class="text-gray-400 hover:text-gray-600"><i class="fa-solid fa-xmark text-lg"></i></button>
+            </div>
+            
+            <div class="space-y-3 text-sm">
+                <div>
+                    <label class="block font-semibold text-gray-700 mb-1">Jenis Layanan</label>
+                    <select id="orderType" class="w-full border rounded-lg p-2.5 bg-gray-50">
+                        <option value="Ojek (Antar-Jemput)">🏍️ Ojek (Antar-Jemput Penumpang)</option>
+                        <option value="Delivery (Makanan/Barang)">📦 Delivery (Makanan / Barang)</option>
+                    </select>
+                </div>
+                <div>
+                    <label class="block font-semibold text-gray-700 mb-1">Titik Jemput / Beli</label>
+                    <input type="text" id="pickupPoint" placeholder="Contoh: Gerbang Kampus Bukit Indah" class="w-full border rounded-lg p-2.5">
+                </div>
+                <div>
+                    <label class="block font-semibold text-gray-700 mb-1">Tujuan Antar</label>
+                    <input type="text" id="dropPoint" placeholder="Contoh: Kost Blang Pulo Lorong 2" class="w-full border rounded-lg p-2.5">
+                </div>
+            </div>
+
+            <button onclick="sendWhatsApp()" class="w-full bg-green-600 hover:bg-green-700 text-white font-bold py-3 rounded-xl flex items-center justify-center gap-2 shadow">
+                <i class="fa-brands fa-whatsapp text-xl"></i> Lanjut ke WhatsApp Driver
+            </button>
+        </div>
+    </div>
+
+    <!-- ========================================== -->
+    <!-- HALAMAN 2: PANEL KHUSUS PENGEMUDI (DRIVER) -->
+    <!-- ========================================== -->
+    <section id="driverView" class="p-4 flex-1 hidden space-y-5">
+        
+        <!-- Login Sederhana Driver -->
+        <div id="driverLoginBox" class="bg-gray-50 p-4 rounded-xl border space-y-3">
+            <h2 class="font-bold text-gray-800 text-base"><i class="fa-solid fa-user-check mr-1 text-emerald-600"></i> Masuk Panel Pengemudi</h2>
+            <p class="text-xs text-gray-500">Pilih nama Anda untuk mengubah status ketersediaan dan mencatat order.</p>
+            <select id="selectDriverLogin" class="w-full border rounded-lg p-2.5 text-sm bg-white"></select>
+            <input type="password" id="driverPin" placeholder="Masukkan PIN (Default: 1234)" class="w-full border rounded-lg p-2.5 text-sm bg-white">
+            <button onclick="loginDriver()" class="w-full bg-emerald-700 text-white font-bold py-2.5 rounded-lg text-sm">Masuk Panel</button>
+        </div>
+
+        <!-- Dashboard Driver Setelah Login -->
+        <div id="driverDashboard" class="hidden space-y-5">
+            <div class="bg-emerald-50 border border-emerald-200 p-4 rounded-xl flex justify-between items-center">
+                <div>
+                    <p class="text-xs text-emerald-700">Selamat bertugas,</p>
+                    <h2 class="font-bold text-lg text-gray-800" id="loggedDriverName">-</h2>
+                </div>
+                <button onclick="logoutDriver()" class="text-xs text-red-600 font-semibold underline">Keluar</button>
+            </div>
+
+            <!-- 1. Ubah Status Real-Time -->
+            <div class="space-y-2">
+                <label class="block text-xs font-bold uppercase text-gray-500 tracking-wider">1. Status Ketersediaan Anda Sekarang</label>
+                <div class="grid grid-cols-3 gap-2">
+                    <button onclick="updateMyStatus('READY')" id="btnStatusReady" class="py-3 rounded-xl font-bold text-xs border-2 flex flex-col items-center gap-1">
+                        <i class="fa-solid fa-circle-check text-lg"></i> READY
+                    </button>
+                    <button onclick="updateMyStatus('BUSY')" id="btnStatusBusy" class="py-3 rounded-xl font-bold text-xs border-2 flex flex-col items-center gap-1">
+                        <i class="fa-solid fa-motorcycle text-lg"></i> SIBUK
+                    </button>
+                    <button onclick="updateMyStatus('OFF')" id="btnStatusOff" class="py-3 rounded-xl font-bold text-xs border-2 flex flex-col items-center gap-1">
+                        <i class="fa-solid fa-power-off text-lg"></i> OFF / ISTIRAHAT
+                    </button>
+                </div>
+            </div>
+
+            <!-- 2. Pencatatan Log Order (Data Skripsi) -->
+            <div class="bg-gray-50 p-4 rounded-xl border space-y-3">
+                <label class="block text-xs font-bold uppercase text-gray-500 tracking-wider">2. Catat Transaksi Masuk (Log Data)</label>
+                <div class="grid grid-cols-2 gap-2 text-xs">
+                    <select id="logServiceType" class="border rounded-lg p-2 bg-white">
+                        <option value="Ojek">Layanan: Ojek</option>
+                        <option value="Delivery">Layanan: Delivery</option>
+                    </select>
+                    <select id="logOutcome" class="border rounded-lg p-2 bg-white">
+                        <option value="SELESAI">✅ Berhasil Dilayani</option>
+                        <option value="DITOLAK">❌ Terpaksa Ditolak (Lost Order)</option>
+                    </select>
+                </div>
+                <button onclick="recordOrderLog()" class="w-full bg-gray-800 hover:bg-gray-900 text-white font-bold py-2.5 rounded-lg text-xs">
+                    <i class="fa-solid fa-floppy-disk mr-1"></i> Simpan Catatan Order
+                </button>
+            </div>
+
+            <!-- 3. Rekap Riwayat Hari Ini -->
+            <div class="space-y-2">
+                <div class="flex justify-between items-center">
+                    <label class="text-xs font-bold uppercase text-gray-500 tracking-wider">3. Rekap Data Tercatat (Total Sistem)</label>
+                    <button onclick="exportCSV()" class="text-xs bg-blue-600 text-white px-2.5 py-1 rounded font-semibold">
+                        <i class="fa-solid fa-file-excel mr-1"></i> Unduh CSV Skripsi
+                    </button>
+                </div>
+                <div class="grid grid-cols-2 gap-2 text-center">
+                    <div class="bg-green-50 border border-green-200 p-3 rounded-xl">
+                        <p class="text-xs text-green-700">Order Selesai</p>
+                        <p class="text-xl font-bold text-green-800" id="statSuccess">0</p>
+                    </div>
+                    <div class="bg-red-50 border border-red-200 p-3 rounded-xl">
+                        <p class="text-xs text-red-700">Lost Order (Ditolak)</p>
+                        <p class="text-xl font-bold text-red-800" id="statLost">0</p>
+                    </div>
